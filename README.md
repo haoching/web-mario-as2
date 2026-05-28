@@ -64,6 +64,12 @@
 git config --global --add safe.directory "C:/Users/User/Nextcloud/Note/軟實"
 ```
 
+### Git History Proof
+
+The repository was developed with multiple checkpoint commits, not only a final-day commit.
+
+![Git history proof](docs/git-history-proof.svg)
+
 ## Build and Deploy
 
 1. Open `assignment2` with Cocos Creator 2.4.8.
