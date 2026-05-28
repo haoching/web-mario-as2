@@ -1,0 +1,59 @@
+{
+  "ver": "1.2.6",
+  "uuid": "c3cb305b-aa5a-42f0-b766-2ee7758bad7b",
+  "importer": "asset",
+  "rawTextureUuid": "c83a13ff-2b8f-4329-8e7d-8a9b569bec7e",
+  "size": {
+    "width": 22,
+    "height": 72
+  },
+  "type": "Texture Packer",
+  "subMetas": {
+    "flower_0.png": {
+      "ver": "1.0.6",
+      "uuid": "d595b3a9-8cfc-403a-9c17-cf8cf8528aa7",
+      "importer": "sprite-frame",
+      "rawTextureUuid": "c83a13ff-2b8f-4329-8e7d-8a9b569bec7e",
+      "trimType": "auto",
+      "trimThreshold": 1,
+      "rotated": false,
+      "offsetX": 0,
+      "offsetY": 0,
+      "trimX": 1,
+      "trimY": 1,
+      "width": 20,
+      "height": 34,
+      "rawWidth": 20,
+      "rawHeight": 34,
+      "borderTop": 0,
+      "borderBottom": 0,
+      "borderLeft": 0,
+      "borderRight": 0,
+      "spriteType": "normal",
+      "subMetas": {}
+    },
+    "flower_1.png": {
+      "ver": "1.0.6",
+      "uuid": "34b3e0f4-ac9a-432d-859b-970195995751",
+      "importer": "sprite-frame",
+      "rawTextureUuid": "c83a13ff-2b8f-4329-8e7d-8a9b569bec7e",
+      "trimType": "auto",
+      "trimThreshold": 1,
+      "rotated": false,
+      "offsetX": 0,
+      "offsetY": 0,
+      "trimX": 1,
+      "trimY": 37,
+      "width": 20,
+      "height": 34,
+      "rawWidth": 20,
+      "rawHeight": 34,
+      "borderTop": 0,
+      "borderBottom": 0,
+      "borderLeft": 0,
+      "borderRight": 0,
+      "spriteType": "normal",
+      "subMetas": {}
+    }
+  }
+}

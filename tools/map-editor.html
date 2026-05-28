@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Mario Map Editor</title>
+  <style>
+    :root {
+      --bg: #15181f;
+      --panel: #202632;
+      --panel-2: #2a3140;
+      --line: #3c4659;
+      --text: #f3f5f7;
+      --muted: #aab3c2;
+      --accent: #68d47a;
+      --accent-2: #f0b84f;
+      --danger: #ef6461;
+      --sky: #5d94fc;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 280px minmax(500px, 1fr) 340px;
+      grid-template-rows: 56px calc(100vh - 56px);
+      height: 100vh;
+    }
+
+    .topbar {
+      grid-column: 1 / 4;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      background: #0f1218;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      width: 180px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      color: var(--accent-2);
+    }
+
+    .metric {
+      color: var(--muted);
+      font-size: 13px;
+      margin-left: auto;
+    }
+
+    .panel {
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .panel.right {
+      border-right: 0;
+      border-left: 1px solid var(--line);
+    }
+
+    .section {
+      padding: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section h2 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    button {
+      height: 34px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    button.active {
+      background: #21452b;
+      border-color: var(--accent);
+      color: #dfffe5;
+    }
+
+    button.danger {
+      border-color: #72414a;
+      color: #ffc7c7;
+    }
+
+    button.primary {
+      background: #315d39;
+      border-color: var(--accent);
+    }
+
+    .field {
+      display: grid;
+      grid-template-columns: 90px 1fr;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      min-width: 0;
+      border: 1px solid var(--line);
+      background: #141923;
+      color: var(--text);
+      padding: 7px 8px;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      height: 260px;
+      resize: vertical;
+      line-height: 1.4;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 12px;
+    }
+
+    .stage-wrap {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: #10141c;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      cursor: crosshair;
+    }
+
+    .status {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      padding: 7px 10px;
+      background: rgba(15, 18, 24, .86);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .row > * {
+      flex: 1;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .list {
+      display: grid;
+      gap: 6px;
+    }
+
+    .list button {
+      height: 30px;
+      text-align: left;
+      padding: 0 10px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">WEB MARIO MAP</div>
+      <button id="selectTool" class="active">Select</button>
+      <button id="panTool">Pan</button>
+      <button id="terrainTool">Terrain</button>
+      <button id="questionTool">Question</button>
+      <button id="enemyTool">Enemy</button>
+      <button id="goalTool">Goal</button>
+      <button id="spawnTool">Spawn</button>
+      <div class="metric" id="metric">x: 0 y: 0 zoom: 1.00</div>
+    </header>
+
+    <aside class="panel">
+      <div class="section">
+        <h2>Level</h2>
+        <label class="field">Width <input id="worldWidth" type="number" step="10"></label>
+        <label class="field">Timer <input id="timer" type="number" step="1"></label>
+        <div class="row">
+          <button id="resetView">Reset View</button>
+          <button id="loadDefault">Default Map</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Add Defaults</h2>
+        <label class="field">Style
+          <select id="newStyle">
+            <option value="ground">ground</option>
+            <option value="platform">platform</option>
+            <option value="pipe">pipe</option>
+            <option value="wall">wall</option>
+          </select>
+        </label>
+        <label class="field">Enemy
+          <select id="newEnemy">
+            <option value="goomba">goomba</option>
+            <option value="turtle">turtle</option>
+            <option value="flower">flower</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="section">
+        <h2>Objects</h2>
+        <div class="list" id="objectList"></div>
+      </div>
+    </aside>
+
+    <main class="stage-wrap">
+      <canvas id="stage"></canvas>
+      <div class="status" id="status">Ready</div>
+    </main>
+
+    <aside class="panel right">
+      <div class="section">
+        <h2>Selection</h2>
+        <div id="emptySelection" class="empty">No object selected.</div>
+        <div id="propertyPanel" class="hidden"></div>
+        <div class="row">
+          <button id="duplicateObject">Duplicate</button>
+          <button id="deleteObject" class="danger">Delete</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>JSON</h2>
+        <input id="fileInput" type="file" accept=".json,application/json">
+        <div class="row">
+          <button id="importJson">Import Text</button>
+          <button id="exportJson" class="primary">Export File</button>
+        </div>
+        <textarea id="jsonText" spellcheck="false"></textarea>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const defaultMap = {
+      version: 1,
+      worldWidth: 4200,
+      timer: 300,
+      spawn: {x: -380, y: -120},
+      terrain: [
+        {name: "GroundBlock_0", x: -420, y: -270, w: 1100, h: 96, style: "ground", tiled: true},
+        {name: "GroundBlock_1", x: 650, y: -270, w: 760, h: 96, style: "ground", tiled: true},
+        {name: "GroundBlock_2", x: 1640, y: -270, w: 1000, h: 96, style: "ground", tiled: true},
+        {name: "GroundBlock_3", x: 2940, y: -270, w: 1500, h: 96, style: "ground", tiled: true},
+        {name: "Platform_0", x: 390, y: -110, w: 240, h: 44, style: "platform", tiled: true},
+        {name: "Platform_1", x: 1030, y: 20, w: 210, h: 44, style: "platform", tiled: true},
+        {name: "Platform_2", x: 1490, y: -70, w: 260, h: 44, style: "platform", tiled: true},
+        {name: "Platform_3", x: 2120, y: 20, w: 260, h: 44, style: "platform", tiled: true},
+        {name: "Platform_4", x: 2680, y: -95, w: 280, h: 44, style: "platform", tiled: true},
+        {name: "Platform_5", x: 3230, y: -10, w: 360, h: 44, style: "platform", tiled: true},
+        {name: "LeftWall", x: -850, y: -30, w: 40, h: 430, style: "wall", tiled: true},
+        {name: "PipeWall_1", x: 780, y: -170, w: 80, h: 110, style: "pipe", tiled: true},
+        {name: "PipeWall_2", x: 1820, y: -150, w: 90, h: 150, style: "pipe", tiled: true},
+        {name: "PipeWall_3", x: 2850, y: -150, w: 90, h: 150, style: "pipe", tiled: true}
+      ],
+      questionBlocks: [
+        {x: 220, y: 30, item: "mushroom"},
+        {x: 950, y: 160, item: "mushroom"},
+        {x: 2050, y: 170, item: "mushroom"}
+      ],
+      enemies: [
+        {type: "goomba", x: 610, y: -160, patrolLeft: 500, patrolRight: 900},
+        {type: "turtle", x: 1570, y: -160, patrolLeft: 1360, patrolRight: 1780},
+        {type: "flower", x: 2860, y: -55, patrolLeft: 2820, patrolRight: 2890}
+      ],
+      goal: {x: 3600, y: -35, w: 80, h: 330}
+    };
+
+    let map = clone(defaultMap);
+    let tool = "select";
+    let selected = null;
+    let action = null;
+    let view = {x: 1200, y: -95, zoom: 0.42};
+    let mouseWorld = {x: 0, y: 0};
+
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const els = {
+      metric: document.getElementById("metric"),
+      status: document.getElementById("status"),
+      worldWidth: document.getElementById("worldWidth"),
+      timer: document.getElementById("timer"),
+      newStyle: document.getElementById("newStyle"),
+      newEnemy: document.getElementById("newEnemy"),
+      objectList: document.getElementById("objectList"),
+      emptySelection: document.getElementById("emptySelection"),
+      propertyPanel: document.getElementById("propertyPanel"),
+      jsonText: document.getElementById("jsonText"),
+      fileInput: document.getElementById("fileInput")
+    };
+
+    const toolButtons = {
+      select: document.getElementById("selectTool"),
+      pan: document.getElementById("panTool"),
+      terrain: document.getElementById("terrainTool"),
+      question: document.getElementById("questionTool"),
+      enemy: document.getElementById("enemyTool"),
+      goal: document.getElementById("goalTool"),
+      spawn: document.getElementById("spawnTool")
+    };
+
+    Object.keys(toolButtons).forEach((key) => {
+      toolButtons[key].addEventListener("click", () => setTool(key));
+    });
+
+    document.getElementById("resetView").addEventListener("click", () => {
+      view = {x: 1200, y: -95, zoom: 0.42};
+      draw();
+    });
+
+    document.getElementById("loadDefault").addEventListener("click", () => {
+      map = clone(defaultMap);
+      selected = null;
+      syncAll();
+      setStatus("Default map loaded.");
+    });
+
+    document.getElementById("duplicateObject").addEventListener("click", duplicateSelected);
+    document.getElementById("deleteObject").addEventListener("click", deleteSelected);
+    document.getElementById("importJson").addEventListener("click", importFromText);
+    document.getElementById("exportJson").addEventListener("click", exportToFile);
+
+    els.fileInput.addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        els.jsonText.value = String(reader.result || "");
+        importFromText();
+      };
+      reader.readAsText(file);
+    });
+
+    els.worldWidth.addEventListener("change", () => {
+      map.worldWidth = numberValue(els.worldWidth.value, 4200);
+      updateJson();
+      draw();
+    });
+
+    els.timer.addEventListener("change", () => {
+      map.timer = numberValue(els.timer.value, 300);
+      updateJson();
+      draw();
+    });
+
+    window.addEventListener("resize", resize);
+    window.addEventListener("keydown", onKeyDown);
+    canvas.addEventListener("mousedown", onMouseDown);
+    canvas.addEventListener("mousemove", onMouseMove);
+    canvas.addEventListener("mouseup", onMouseUp);
+    canvas.addEventListener("mouseleave", onMouseUp);
+    canvas.addEventListener("wheel", onWheel, {passive: false});
+    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+
+    function clone(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function setTool(next) {
+      tool = next;
+      Object.keys(toolButtons).forEach((key) => toolButtons[key].classList.toggle("active", key === tool));
+      setStatus(next.charAt(0).toUpperCase() + next.slice(1));
+    }
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+      canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      draw();
+    }
+
+    function screenToWorld(x, y) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: view.x + (x - rect.left - rect.width * 0.5) / view.zoom,
+        y: view.y - (y - rect.top - rect.height * 0.5) / view.zoom
+      };
+    }
+
+    function worldToScreen(x, y) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (x - view.x) * view.zoom + rect.width * 0.5,
+        y: (view.y - y) * view.zoom + rect.height * 0.5
+      };
+    }
+
+    function snap(value, step = 10) {
+      return Math.round(value / step) * step;
+    }
+
+    function onMouseDown(event) {
+      mouseWorld = screenToWorld(event.clientX, event.clientY);
+      if (event.button === 1 || event.button === 2 || tool === "pan") {
+        action = {type: "pan", startX: event.clientX, startY: event.clientY, view: clone(view)};
+        return;
+      }
+
+      if (tool !== "select") {
+        addAt(mouseWorld);
+        return;
+      }
+
+      const hit = hitTest(mouseWorld);
+      selected = hit;
+      if (!selected) {
+        action = null;
+        syncSelection();
+        draw();
+        return;
+      }
+
+      const object = getSelectedObject();
+      const resize = object && hasSize(object) && isResizeHandle(selected, mouseWorld);
+      action = {
+        type: resize ? "resize" : "drag",
+        start: clone(mouseWorld),
+        original: clone(object)
+      };
+      syncSelection();
+      draw();
+    }
+
+    function onMouseMove(event) {
+      mouseWorld = screenToWorld(event.clientX, event.clientY);
+      els.metric.textContent = `x: ${Math.round(mouseWorld.x)} y: ${Math.round(mouseWorld.y)} zoom: ${view.zoom.toFixed(2)}`;
+
+      if (!action) {
+        draw();
+        return;
+      }
+
+      if (action.type === "pan") {
+        view.x = action.view.x - (event.clientX - action.startX) / view.zoom;
+        view.y = action.view.y + (event.clientY - action.startY) / view.zoom;
+        draw();
+        return;
+      }
+
+      const object = getSelectedObject();
+      if (!object) return;
+
+      const dx = snap(mouseWorld.x - action.start.x);
+      const dy = snap(mouseWorld.y - action.start.y);
+      if (action.type === "drag") {
+        object.x = snap(action.original.x + dx);
+        object.y = snap(action.original.y + dy);
+        if (selected.kind === "enemy") {
+          object.patrolLeft = snap(action.original.patrolLeft + dx);
+          object.patrolRight = snap(action.original.patrolRight + dx);
+        }
+      } else if (action.type === "resize") {
+        object.w = Math.max(20, snap(action.original.w + dx));
+        object.h = Math.max(20, snap(action.original.h - dy));
+      }
+      syncSelection();
+      updateJson();
+      draw();
+    }
+
+    function onMouseUp() {
+      action = null;
+    }
+
+    function onWheel(event) {
+      event.preventDefault();
+      const before = screenToWorld(event.clientX, event.clientY);
+      const nextZoom = clamp(view.zoom * (event.deltaY < 0 ? 1.12 : 0.88), 0.18, 1.8);
+      view.zoom = nextZoom;
+      const after = screenToWorld(event.clientX, event.clientY);
+      view.x += before.x - after.x;
+      view.y += before.y - after.y;
+      draw();
+    }
+
+    function onKeyDown(event) {
+      if (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA" || event.target.tagName === "SELECT") return;
+      if (event.key === "Delete" || event.key === "Backspace") deleteSelected();
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        duplicateSelected();
+      }
+      if (event.key === "v") setTool("select");
+      if (event.key === "h") setTool("pan");
+    }
+
+    function addAt(point) {
+      const x = snap(point.x);
+      const y = snap(point.y);
+      if (tool === "terrain") {
+        const style = els.newStyle.value;
+        const name = `${style === "ground" ? "GroundBlock" : style}_${map.terrain.length}`;
+        const block = {name, x, y, w: style === "pipe" ? 80 : 220, h: style === "pipe" ? 120 : 44, style, tiled: true};
+        map.terrain.push(block);
+        selected = {kind: "terrain", index: map.terrain.length - 1};
+      } else if (tool === "question") {
+        map.questionBlocks.push({x, y, item: "mushroom"});
+        selected = {kind: "question", index: map.questionBlocks.length - 1};
+      } else if (tool === "enemy") {
+        const type = els.newEnemy.value;
+        map.enemies.push({type, x, y, patrolLeft: x - 140, patrolRight: x + 140});
+        selected = {kind: "enemy", index: map.enemies.length - 1};
+      } else if (tool === "goal") {
+        map.goal = {x, y, w: 80, h: 330};
+        selected = {kind: "goal", index: 0};
+      } else if (tool === "spawn") {
+        map.spawn = {x, y};
+        selected = {kind: "spawn", index: 0};
+      }
+      setTool("select");
+      syncAll();
+    }
+
+    function hitTest(point) {
+      const candidates = [];
+      map.questionBlocks.forEach((item, index) => candidates.push({kind: "question", index, rect: rectFromCenter(item.x, item.y, 42, 42)}));
+      map.enemies.forEach((item, index) => candidates.push({kind: "enemy", index, rect: rectFromCenter(item.x, item.y, item.type === "flower" ? 28 : 42, item.type === "flower" ? 70 : 30)}));
+      candidates.push({kind: "goal", index: 0, rect: rectFromCenter(map.goal.x, map.goal.y, map.goal.w, map.goal.h)});
+      candidates.push({kind: "spawn", index: 0, rect: rectFromCenter(map.spawn.x, map.spawn.y, 38, 46)});
+      map.terrain.forEach((item, index) => candidates.push({kind: "terrain", index, rect: rectFromCenter(item.x, item.y, item.w, item.h)}));
+
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        if (contains(candidates[i].rect, point)) return {kind: candidates[i].kind, index: candidates[i].index};
+      }
+      return null;
+    }
+
+    function rectFromCenter(x, y, w, h) {
+      return {left: x - w / 2, right: x + w / 2, top: y + h / 2, bottom: y - h / 2};
+    }
+
+    function contains(rect, point) {
+      return point.x >= rect.left && point.x <= rect.right && point.y >= rect.bottom && point.y <= rect.top;
+    }
+
+    function isResizeHandle(ref, point) {
+      const object = getObject(ref);
+      const rect = rectFromCenter(object.x, object.y, object.w, object.h);
+      return Math.abs(point.x - rect.right) < 22 / view.zoom && Math.abs(point.y - rect.bottom) < 22 / view.zoom;
+    }
+
+    function hasSize(object) {
+      return typeof object.w === "number" && typeof object.h === "number";
+    }
+
+    function getObject(ref) {
+      if (!ref) return null;
+      if (ref.kind === "terrain") return map.terrain[ref.index];
+      if (ref.kind === "question") return map.questionBlocks[ref.index];
+      if (ref.kind === "enemy") return map.enemies[ref.index];
+      if (ref.kind === "goal") return map.goal;
+      if (ref.kind === "spawn") return map.spawn;
+      return null;
+    }
+
+    function getSelectedObject() {
+      return getObject(selected);
+    }
+
+    function duplicateSelected() {
+      if (!selected) return;
+      const object = clone(getSelectedObject());
+      if (!object || selected.kind === "goal" || selected.kind === "spawn") return;
+      object.x += 40;
+      object.y += 20;
+      if (selected.kind === "terrain") {
+        object.name = `${object.name}_copy`;
+        map.terrain.push(object);
+        selected = {kind: "terrain", index: map.terrain.length - 1};
+      } else if (selected.kind === "question") {
+        map.questionBlocks.push(object);
+        selected = {kind: "question", index: map.questionBlocks.length - 1};
+      } else if (selected.kind === "enemy") {
+        object.patrolLeft += 40;
+        object.patrolRight += 40;
+        map.enemies.push(object);
+        selected = {kind: "enemy", index: map.enemies.length - 1};
+      }
+      syncAll();
+    }
+
+    function deleteSelected() {
+      if (!selected) return;
+      if (selected.kind === "terrain") map.terrain.splice(selected.index, 1);
+      if (selected.kind === "question") map.questionBlocks.splice(selected.index, 1);
+      if (selected.kind === "enemy") map.enemies.splice(selected.index, 1);
+      selected = null;
+      syncAll();
+    }
+
+    function syncAll() {
+      els.worldWidth.value = map.worldWidth;
+      els.timer.value = map.timer;
+      syncObjectList();
+      syncSelection();
+      updateJson();
+      draw();
+    }
+
+    function syncObjectList() {
+      els.objectList.innerHTML = "";
+      const refs = [];
+      map.terrain.forEach((item, index) => refs.push({label: `T ${item.name}`, ref: {kind: "terrain", index}}));
+      map.questionBlocks.forEach((item, index) => refs.push({label: `Q ${index} (${item.x}, ${item.y})`, ref: {kind: "question", index}}));
+      map.enemies.forEach((item, index) => refs.push({label: `E ${index} ${item.type}`, ref: {kind: "enemy", index}}));
+      refs.push({label: "Goal", ref: {kind: "goal", index: 0}});
+      refs.push({label: "Spawn", ref: {kind: "spawn", index: 0}});
+
+      refs.forEach((entry) => {
+        const button = document.createElement("button");
+        button.textContent = entry.label;
+        button.className = isSameRef(selected, entry.ref) ? "active" : "";
+        button.addEventListener("click", () => {
+          selected = entry.ref;
+          syncSelection();
+          syncObjectList();
+          draw();
+        });
+        els.objectList.appendChild(button);
+      });
+    }
+
+    function syncSelection() {
+      const object = getSelectedObject();
+      els.emptySelection.classList.toggle("hidden", !!object);
+      els.propertyPanel.classList.toggle("hidden", !object);
+      els.propertyPanel.innerHTML = "";
+      if (!object) return;
+
+      if (selected.kind === "terrain") {
+        addField("name", "text", object.name, (value) => object.name = value || "Terrain");
+        addField("style", "select", object.style, (value) => object.style = value, ["ground", "platform", "pipe", "wall"]);
+        addField("x", "number", object.x, (value) => object.x = numberValue(value, object.x));
+        addField("y", "number", object.y, (value) => object.y = numberValue(value, object.y));
+        addField("w", "number", object.w, (value) => object.w = Math.max(20, numberValue(value, object.w)));
+        addField("h", "number", object.h, (value) => object.h = Math.max(20, numberValue(value, object.h)));
+        addField("tiled", "select", String(object.tiled), (value) => object.tiled = value === "true", ["true", "false"]);
+      } else if (selected.kind === "question") {
+        addField("x", "number", object.x, (value) => object.x = numberValue(value, object.x));
+        addField("y", "number", object.y, (value) => object.y = numberValue(value, object.y));
+        addField("item", "select", object.item, (value) => object.item = value, ["mushroom"]);
+      } else if (selected.kind === "enemy") {
+        addField("type", "select", object.type, (value) => object.type = value, ["goomba", "turtle", "flower"]);
+        addField("x", "number", object.x, (value) => object.x = numberValue(value, object.x));
+        addField("y", "number", object.y, (value) => object.y = numberValue(value, object.y));
+        addField("patrolLeft", "number", object.patrolLeft, (value) => object.patrolLeft = numberValue(value, object.patrolLeft));
+        addField("patrolRight", "number", object.patrolRight, (value) => object.patrolRight = numberValue(value, object.patrolRight));
+      } else if (selected.kind === "goal") {
+        addField("x", "number", object.x, (value) => object.x = numberValue(value, object.x));
+        addField("y", "number", object.y, (value) => object.y = numberValue(value, object.y));
+        addField("w", "number", object.w, (value) => object.w = Math.max(20, numberValue(value, object.w)));
+        addField("h", "number", object.h, (value) => object.h = Math.max(20, numberValue(value, object.h)));
+      } else if (selected.kind === "spawn") {
+        addField("x", "number", object.x, (value) => object.x = numberValue(value, object.x));
+        addField("y", "number", object.y, (value) => object.y = numberValue(value, object.y));
+      }
+    }
+
+    function addField(label, type, value, onChange, options) {
+      const row = document.createElement("label");
+      row.className = "field";
+      row.append(label);
+      let input;
+      if (type === "select") {
+        input = document.createElement("select");
+        options.forEach((option) => {
+          const item = document.createElement("option");
+          item.value = option;
+          item.textContent = option;
+          input.appendChild(item);
+        });
+      } else {
+        input = document.createElement("input");
+        input.type = type;
+        if (type === "number") input.step = "1";
+      }
+      input.value = value;
+      input.addEventListener("change", () => {
+        onChange(input.value);
+        syncObjectList();
+        updateJson();
+        draw();
+      });
+      row.appendChild(input);
+      els.propertyPanel.appendChild(row);
+    }
+
+    function updateJson() {
+      els.jsonText.value = JSON.stringify(map, null, 2);
+    }
+
+    function importFromText() {
+      try {
+        const parsed = JSON.parse(els.jsonText.value);
+        validateMap(parsed);
+        map = parsed;
+        selected = null;
+        syncAll();
+        setStatus("JSON imported.");
+      } catch (error) {
+        setStatus(error.message || String(error), true);
+      }
+    }
+
+    function exportToFile() {
+      updateJson();
+      const blob = new Blob([els.jsonText.value], {type: "application/json"});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "world1.json";
+      link.click();
+      URL.revokeObjectURL(url);
+      setStatus("world1.json exported.");
+    }
+
+    function validateMap(data) {
+      if (!data || typeof data !== "object") throw new Error("JSON root must be an object.");
+      if (!Array.isArray(data.terrain)) throw new Error("terrain must be an array.");
+      if (!Array.isArray(data.questionBlocks)) throw new Error("questionBlocks must be an array.");
+      if (!Array.isArray(data.enemies)) throw new Error("enemies must be an array.");
+      if (!data.spawn || typeof data.spawn.x !== "number" || typeof data.spawn.y !== "number") throw new Error("spawn is invalid.");
+      if (!data.goal || typeof data.goal.x !== "number" || typeof data.goal.y !== "number") throw new Error("goal is invalid.");
+      data.version = numberValue(data.version, 1);
+      data.worldWidth = numberValue(data.worldWidth, 4200);
+      data.timer = numberValue(data.timer, 300);
+    }
+
+    function numberValue(value, fallback) {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function isSameRef(a, b) {
+      return !!a && !!b && a.kind === b.kind && a.index === b.index;
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function setStatus(text, danger) {
+      els.status.textContent = text;
+      els.status.style.color = danger ? "var(--danger)" : "var(--muted)";
+    }
+
+    function draw() {
+      const rect = canvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      drawSky(rect);
+      drawGrid(rect);
+      drawWorldBounds(rect);
+      map.terrain.forEach((item, index) => drawTerrain(item, isSameRef(selected, {kind: "terrain", index})));
+      map.questionBlocks.forEach((item, index) => drawQuestion(item, isSameRef(selected, {kind: "question", index})));
+      map.enemies.forEach((item, index) => drawEnemy(item, isSameRef(selected, {kind: "enemy", index})));
+      drawGoal(map.goal, isSameRef(selected, {kind: "goal", index: 0}));
+      drawSpawn(map.spawn, isSameRef(selected, {kind: "spawn", index: 0}));
+      drawSelectedHandle();
+    }
+
+    function drawSky(rect) {
+      ctx.fillStyle = "var(--sky)";
+      ctx.fillRect(0, 0, rect.width, rect.height);
+    }
+
+    function drawGrid(rect) {
+      const step = 64;
+      const left = view.x - rect.width * 0.5 / view.zoom;
+      const right = view.x + rect.width * 0.5 / view.zoom;
+      const bottom = view.y - rect.height * 0.5 / view.zoom;
+      const top = view.y + rect.height * 0.5 / view.zoom;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(255,255,255,.12)";
+      ctx.beginPath();
+      for (let x = Math.floor(left / step) * step; x <= right; x += step) {
+        const a = worldToScreen(x, bottom);
+        const b = worldToScreen(x, top);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      for (let y = Math.floor(bottom / step) * step; y <= top; y += step) {
+        const a = worldToScreen(left, y);
+        const b = worldToScreen(right, y);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.stroke();
+    }
+
+    function drawWorldBounds() {
+      const left = worldToScreen(0, 320);
+      const right = worldToScreen(map.worldWidth, -320);
+      ctx.strokeStyle = "rgba(255, 240, 180, .85)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(left.x, left.y, right.x - left.x, right.y - left.y);
+    }
+
+    function drawTerrain(item, active) {
+      const colors = {
+        ground: ["#7a4e27", "#49a64e"],
+        platform: ["#82522a", "#49a64e"],
+        pipe: ["#31a84e", "#6dd660"],
+        wall: ["#5f3a24", "#5f3a24"]
+      };
+      const pair = colors[item.style] || colors.ground;
+      drawRect(item.x, item.y, item.w, item.h, pair[0], active);
+      const top = worldToScreen(item.x - item.w / 2, item.y + item.h / 2);
+      ctx.fillStyle = pair[1];
+      ctx.fillRect(top.x, top.y, item.w * view.zoom, Math.max(3, 10 * view.zoom));
+    }
+
+    function drawQuestion(item, active) {
+      drawRect(item.x, item.y, 42, 42, "#e8ab38", active);
+      const p = worldToScreen(item.x, item.y);
+      ctx.fillStyle = "#fff8d0";
+      ctx.font = `${Math.max(14, 28 * view.zoom)}px Segoe UI`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("?", p.x, p.y);
+    }
+
+    function drawEnemy(item, active) {
+      const h = item.type === "flower" ? 70 : 30;
+      const w = item.type === "flower" ? 28 : 42;
+      const color = item.type === "turtle" ? "#5ac36d" : (item.type === "flower" ? "#df4b55" : "#8b4c2a");
+      const left = worldToScreen(item.patrolLeft, item.y - h / 2 - 10);
+      const right = worldToScreen(item.patrolRight, item.y - h / 2 - 10);
+      ctx.strokeStyle = "#202632";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(left.x, left.y);
+      ctx.lineTo(right.x, right.y);
+      ctx.stroke();
+      drawRect(item.x, item.y, w, h, color, active);
+    }
+
+    function drawGoal(item, active) {
+      drawRect(item.x, item.y, item.w, item.h, "rgba(255,255,255,.18)", active);
+      const poleTop = worldToScreen(item.x, item.y + item.h / 2);
+      const poleBottom = worldToScreen(item.x, item.y - item.h / 2);
+      ctx.strokeStyle = "#f2f2f2";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(poleTop.x, poleTop.y);
+      ctx.lineTo(poleBottom.x, poleBottom.y);
+      ctx.stroke();
+      ctx.fillStyle = "#ef6461";
+      ctx.fillRect(poleTop.x, poleTop.y, 58 * view.zoom, 34 * view.zoom);
+    }
+
+    function drawSpawn(item, active) {
+      drawRect(item.x, item.y, 38, 46, "#ef6461", active);
+      const p = worldToScreen(item.x, item.y);
+      ctx.fillStyle = "#fff";
+      ctx.font = `${Math.max(11, 14 * view.zoom)}px Segoe UI`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("M", p.x, p.y);
+    }
+
+    function drawRect(x, y, w, h, fill, active) {
+      const topLeft = worldToScreen(x - w / 2, y + h / 2);
+      ctx.fillStyle = fill;
+      ctx.fillRect(topLeft.x, topLeft.y, w * view.zoom, h * view.zoom);
+      ctx.strokeStyle = active ? "#f0b84f" : "rgba(15,18,24,.75)";
+      ctx.lineWidth = active ? 3 : 1;
+      ctx.strokeRect(topLeft.x, topLeft.y, w * view.zoom, h * view.zoom);
+    }
+
+    function drawSelectedHandle() {
+      const object = getSelectedObject();
+      if (!object || !hasSize(object)) return;
+      const rect = rectFromCenter(object.x, object.y, object.w, object.h);
+      const p = worldToScreen(rect.right, rect.bottom);
+      ctx.fillStyle = "#f0b84f";
+      ctx.fillRect(p.x - 5, p.y - 5, 10, 10);
+    }
+
+    syncAll();
+    resize();
+  </script>
+</body>
+</html>

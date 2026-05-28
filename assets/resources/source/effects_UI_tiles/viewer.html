@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Tile Viewer</title>
+    <style>
+        body { font-family: sans-serif; background: #333; color: white; }
+        .tile-container { display: inline-block; margin: 2px; text-align: center; width: 40px; }
+        .tile-container canvas { border: 1px solid #555; background: #222; }
+        .tile-id { font-size: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Tiles Viewer</h1>
+    <p>Please tell me the numbers for: Ground, Wall, Platform, Pipe, Question Block.</p>
+    <div id="tiles"></div>
+
+    <script>
+        async function load() {
+            const plistResp = await fetch('tiles.plist');
+            const plistText = await plistResp.text();
+            
+            const img = new Image();
+            img.src = 'tiles.png';
+            await new Promise(r => img.onload = r);
+
+            // Simple plist parser
+            const parser = new DOMParser();
+            const xml = parser.parseFromString(plistText, "text/xml");
+            
+            const framesDict = xml.documentElement.querySelector('dict > dict'); // frames
+            const keys = framesDict.querySelectorAll(':scope > key');
+            const dicts = framesDict.querySelectorAll(':scope > dict');
+
+            const container = document.getElementById('tiles');
+
+            for (let i = 0; i < keys.length; i++) {
+                const name = keys[i].textContent;
+                const dict = dicts[i];
+                
+                // Parse textureRect: "{{x,y},{w,h}}"
+                const textureRectNode = Array.from(dict.children).find((el, idx, arr) => arr[idx-1] && arr[idx-1].textContent === 'textureRect');
+                if (!textureRectNode) continue;
+                
+                const match = textureRectNode.textContent.match(/\{\{(\d+),(\d+)\},\{(\d+),(\d+)\}\}/);
+                if (!match) continue;
+
+                const x = parseInt(match[1]);
+                const y = parseInt(match[2]);
+                const w = parseInt(match[3]);
+                const h = parseInt(match[4]);
+
+                const div = document.createElement('div');
+                div.className = 'tile-container';
+
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, x, y, w, h, 0, 0, w, h);
+
+                const label = document.createElement('div');
+                label.className = 'tile-id';
+                label.textContent = name.replace('tiles_', '').replace('.png', '');
+
+                div.appendChild(canvas);
+                div.appendChild(label);
+                container.appendChild(div);
+            }
+        }
+        load();
+    </script>
+</body>
+</html>
